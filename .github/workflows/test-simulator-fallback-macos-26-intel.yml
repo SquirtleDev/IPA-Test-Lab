@@ -1,0 +1,69 @@
+name: Simulator Test (macos-26-intel fallback)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Preset target (custom uses repo/bundle inputs below)"
+        type: choice
+        options: [sonic, gta, custom]
+        default: sonic
+      repo:
+        description: "Custom repo, e.g. SquirtleDev/GTA-6-iOS"
+        type: string
+        default: ""
+      ref:
+        description: "Branch or tag to test"
+        type: string
+        default: main
+      bundle_id:
+        description: "Custom bundle ID"
+        type: string
+        default: ""
+
+jobs:
+  sim-test:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve target
+        id: target
+        run: |
+          case "${{ inputs.target }}" in
+            sonic)
+              echo "repo=SquirtleDev/The-Binding-Of-Sonic---Shattered-Reality" >> "$GITHUB_OUTPUT"
+              echo "bundle=com.squirtle.sonicshattered" >> "$GITHUB_OUTPUT"
+              ;;
+            gta)
+              echo "repo=SquirtleDev/GTA-6-iOS" >> "$GITHUB_OUTPUT"
+              echo "bundle=com.squirtle.remoteplay" >> "$GITHUB_OUTPUT"
+              ;;
+            custom)
+              echo "repo=${{ inputs.repo }}" >> "$GITHUB_OUTPUT"
+              echo "bundle=${{ inputs.bundle_id }}" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - name: Run simulator harness
+        env:
+          OUT_DIR: ${{ github.workspace }}/test-output
+        run: |
+          chmod +x scripts/sim-test.sh
+          scripts/sim-test.sh \
+            "${{ steps.target.outputs.repo }}" \
+            "${{ inputs.ref }}" \
+            "${{ steps.target.outputs.bundle }}"
+
+      - name: Publish summary
+        if: always()
+        run: cat test-output/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-test-output-${{ inputs.target }}-${{ github.run_number }}
+          path: test-output/
+          if-no-files-found: warn
