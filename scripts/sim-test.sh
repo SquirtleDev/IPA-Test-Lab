@@ -121,6 +121,31 @@ else
   note "- Alive after 10s: **NO — crashed or exited (check app.log)**"
 fi
 
+# --- Per-screen screenshots ---------------------------------------------------
+# SCREENS env: comma list of screen names passed to the app as
+# `-SRPScreen <name>` launch argument (GTA preview-seed screens).
+# GTA defaults to every tab/popup/editor/scheme so screenshots can be
+# compared 1:1 against the approved previews.
+if [ -z "${SCREENS:-}" ] && [ "$BUNDLE_ID" = "com.squirtle.remoteplay" ]; then
+  SCREENS="guest,video,controller,audio,controls,host,pairing,join-code,guest-request,session-ended,times-up,watch,touch-editor,touch-editor-xbox,scheme,scheme-xbox,scheme-kbm"
+fi
+if [ -n "${SCREENS:-}" ]; then
+  note "- Screens: \`$SCREENS\`"
+  IFS=',' read -ra SCREEN_LIST <<< "$SCREENS"
+  for screen in "${SCREEN_LIST[@]}"; do
+    xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
+    sleep 1
+    if xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -SRPScreen "$screen" >>"$OUT/harness.log" 2>&1; then
+      sleep 3
+      xcrun simctl io "$SIM_UDID" screenshot "$OUT/screenshots/screen-${screen}.png" \
+        >>"$OUT/harness.log" 2>&1 && log "screen $screen captured" \
+        || note "- Screen $screen: screenshot FAILED"
+    else
+      note "- Screen $screen: launch FAILED"
+    fi
+  done
+fi
+
 kill $LOG_PID 2>/dev/null || true
 xcrun simctl terminate "$SIM_UDID" "$BUNDLE_ID" 2>/dev/null || true
 
