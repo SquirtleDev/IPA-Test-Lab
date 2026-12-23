@@ -43,6 +43,10 @@ on:
         description: "Custom bundle ID"
         type: string
         default: ""
+      screens:
+        description: "Comma list of -SRPScreen names (empty = GTA defaults, all tabs/popups/editor)"
+        type: string
+        default: ""
 
 jobs:
   sim-test:
@@ -72,6 +76,7 @@ jobs:
       - name: Run simulator harness
         env:
           OUT_DIR: ${{{{ github.workspace }}}}/test-output
+          SCREENS: ${{{{ inputs.screens }}}}
         run: |
           chmod +x scripts/sim-test.sh
           scripts/sim-test.sh \\
