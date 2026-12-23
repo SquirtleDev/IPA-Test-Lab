@@ -114,7 +114,7 @@ shot() {
   local pid=$! waited=0
   while kill -0 "$pid" 2>/dev/null; do
     sleep 1; waited=$((waited + 1))
-    if [ "$waited" -ge 25 ]; then
+    if [ "$waited" -ge 12 ]; then
       kill -9 "$pid" 2>/dev/null || true
       log "screenshot TIMED OUT: $dest"
       return 1
