@@ -106,12 +106,28 @@ APP_PID="$(echo "$LAUNCH_OUT" | sed -E 's/.*: ([0-9]+).*/\1/')"
 [ -n "$APP_PID" ] && [ "$APP_PID" != "$LAUNCH_OUT" ] || fail "launch failed: $LAUNCH_OUT"
 note "- Launch: **ok** (pid $APP_PID)"
 
+# Screenshot with a hard timeout: simctl io can hang on a headless
+# simulator (observed 2026-12-23: harness stalled after launch, no shots).
+shot() {
+  local dest="$1"
+  xcrun simctl io "$SIM_UDID" screenshot "$dest" >>"$OUT/harness.log" 2>&1 &
+  local pid=$! waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 1; waited=$((waited + 1))
+    if [ "$waited" -ge 25 ]; then
+      kill -9 "$pid" 2>/dev/null || true
+      log "screenshot TIMED OUT: $dest"
+      return 1
+    fi
+  done
+  wait "$pid" 2>/dev/null
+}
+
 # --- Screenshots over time -----------------------------------------------------
+PREV=0
 for t in 2 5 10; do
-  sleep $((t == 2 ? 2 : t - PREV))
-  PREV=$t
-  xcrun simctl io "$SIM_UDID" screenshot "$OUT/screenshots/shot-${t}s.png" \
-    >>"$OUT/harness.log" 2>&1 && log "screenshot ${t}s captured"
+  sleep $((t - PREV)); PREV=$t
+  shot "$OUT/screenshots/shot-${t}s.png" && log "screenshot ${t}s captured"
 done
 
 # --- Crash / liveness check -----------------------------------------------------
@@ -137,8 +153,7 @@ if [ -n "${SCREENS:-}" ]; then
     sleep 1
     if xcrun simctl launch "$SIM_UDID" "$BUNDLE_ID" -SRPScreen "$screen" >>"$OUT/harness.log" 2>&1; then
       sleep 3
-      xcrun simctl io "$SIM_UDID" screenshot "$OUT/screenshots/screen-${screen}.png" \
-        >>"$OUT/harness.log" 2>&1 && log "screen $screen captured" \
+      shot "$OUT/screenshots/screen-${screen}.png" && log "screen $screen captured" \
         || note "- Screen $screen: screenshot FAILED"
     else
       note "- Screen $screen: launch FAILED"
