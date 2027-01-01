@@ -1,0 +1,16 @@
+name: compile-offset-metal
+on: workflow_dispatch
+jobs:
+  metal:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile metallib
+        run: |
+          xcrun -sdk iphoneos metal -c -target air64-apple-ios17.0 OffsetDisplacement.metal -o OffsetDisplacement.air
+          xcrun -sdk iphoneos metallib OffsetDisplacement.air -o default.metallib
+          ls -lh default.metallib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offset-metallib
+          path: default.metallib
